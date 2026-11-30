@@ -138,3 +138,19 @@
  .node-dashboard .node-dash-metric{flex-basis:45%;padding:12px}
  .node-dashboard .node-dash-metric>strong{font-size:22px}
 }
+
+/* Class progress and student-list personalization */
+.node-progress-panel,.node-personal-panel{margin-bottom:16px}
+.node-progress-panel h2{margin:0}
+.node-progress-table{max-height:25rem;overflow:auto}
+.node-progress-table .table-wrap{overflow:visible}
+.node-progress-table th{background:var(--surface,#fff);position:sticky;top:0;z-index:1}
+.node-personal-actions,.node-personal-recent,.node-student-favorite{
+ display:flex;align-items:center;flex-wrap:wrap;gap:8px
+}
+.node-personal-actions span,.node-personal-recent strong{font-size:.875rem}
+.node-personal-recent{margin-top:10px}
+.node-personal-recent a{padding:4px 8px;border:1px solid #e4e4e8;border-radius:6px}
+.node-favorite-button{font-size:1rem;line-height:1;padding:7px 9px}
+.node-favorite-button[aria-pressed="true"]{color:#805700;background:#fff6de;border-color:#e9c478}
+.node-detail-personal{display:flex;justify-content:flex-end;margin-bottom:10px}

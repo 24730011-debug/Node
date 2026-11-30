@@ -1,5 +1,5 @@
 /* NODE: JSON dataset -> existing UI schema. No external API or real student records. */
-window.NODE_DATA_CONFIG = Object.freeze({mode:'json',datasetVersion:'2026-11-22-homework-volume-v1',isMockData:true,url:new URL('../data/NODE_dummy_students_300.json',document.currentScript.src).href,storageKey:'node.demo.v2'});
+window.NODE_DATA_CONFIG = Object.freeze({mode:'json',datasetVersion:'2026-11-30-class-progress-v1',isMockData:true,url:new URL('../data/NODE_dummy_students_300.json',document.currentScript.src).href,storageKey:'node.demo.v2'});
 // Add fixed demo dates so opening historical records gives repeatable results.
 const nodeOctoberDates = [
  '2026-10-02','2026-10-05','2026-10-07','2026-10-09','2026-10-12','2026-10-14',
@@ -111,9 +111,15 @@ function nodeAddAcademicSamples(db, sourceStudents = db.students) {
     }
    }
   }
-  testDates.forEach((date,round) => {
+  // Use a separate demo test so saved results from earlier assessments remain intact.
+  const dates = group.id === '중학교-2' ? [...testDates, '2026-11-27'] : testDates;
+  dates.forEach((date,round) => {
+   const isShowcase = date === '2026-11-27';
+   const score = isShowcase
+    ? student.id === 'S052' ? 20 : student.id === 'S053' ? 5 : 8+(index*7)%12
+    : 8+(index*7+Math.floor(index/9)+round*3)%13;
    const key = group.id+'-'+date;
-   const test = add('tests','node-demo-test-'+key,date,{name:group.name+' 수학 단원 테스트 (시연용)',
+   const test = add('tests','node-demo-test-'+key,date,{name:isShowcase?'주간 테스트 (가상 기록)':group.name+' 수학 단원 테스트 (시연용)',
     type:'단원 테스트',round:String(round+1),totalQuestions:20,answers:{},memo:'시연용 합성 테스트',
     classId:group.id,date,staff:group.staff||'',rawName:''});
    if (!test) return;
@@ -121,7 +127,7 @@ function nodeAddAcademicSamples(db, sourceStudents = db.students) {
    if (!run || run.testId!==test.id || !classes.has(run.classId)) return;
    add('entries','node-demo-result-'+date+'-'+student.id,date,{kind:'test',studentId:student.id,
     classId:run.classId,logId:'',testId:test.id,runId:run.id,date:run.date,duration:'',
-    scoreCorrect:Math.min(test.totalQuestions,8+(index*7+Math.floor(index/9)+round*3)%13),
+    scoreCorrect:Math.min(test.totalQuestions,score),
     scoreTotal:null,time:'',status:'',content:'',memo:'시연용 합성 결과',book:'',unit:'',
     reason:'',staff:student.teacher||'',review:false});
   });
@@ -140,9 +146,10 @@ window.nodeConvertStudents = function(rows) {
  const classes=new Map();
  const entry=(kind,s,date,extra)=>({...base(kind+'-'+s.id+'-'+db.entries.length),kind,studentId:s.id,classId:s.classId,logId:'',testId:'',date,duration:'',scoreCorrect:null,scoreTotal:null,time:'',status:'',content:'',memo:'',book:'',unit:'',reason:'',staff:s.teacher||'',review:false,...extra});
  const ids=new Set();
+ const sampleNames={S001:'김민준',S051:'김민준',S101:'김민준',S052:'김희정',S053:'김시우'};
  console.group('[데이터 점검] NODE JSON');console.log('데이터 건수:',rows.length);console.log('항목 출처:',rows.reduce((a,s)=>(a[s.meta?.source]=(a[s.meta?.source]||0)+1,a),{}));console.groupEnd();
  for(const source of rows){
-  const s=['S001','S051','S101'].includes(source.id)?{...source,name:'김민준'}:source;
+  const s=Object.hasOwn(sampleNames,source.id)?{...source,name:sampleNames[source.id]}:source;
   if(!s.meta||!['json','api'].includes(s.meta.source)||!Array.isArray(s.meta.real)||!Array.isArray(s.meta.dummy))throw Error('출처 meta 누락 또는 형식 오류');
   if(!s.id||ids.has(s.id)||!Array.isArray(s.courseEnrollments))throw Error('학생 ID 중복 또는 수강 과정 누락');ids.add(s.id);
   const classId=s.schoolLevel+'-'+s.grade;
