@@ -151,7 +151,7 @@ function NodeClassProgress({db}) {
    work?work.done+"/"+work.total+"건":"—",event?event.status+" · "+event.date:"미기록"];
  }):[];
  return i.jsxs("section",{className:"node-dash-panel node-progress-panel","aria-labelledby":"node-progress-title",children:[
-  i.jsxs("div",{className:"node-dash-section-head",children:[i.jsx("h2",{id:"node-progress-title",tabIndex:-1,children:"반별 학습 현황"}),
+  i.jsxs("div",{className:"node-dash-section-head",children:[i.jsx("h2",{id:"node-progress-title",children:"반별 학습 현황"}),
    assessment&&isShowcase(assessment)&&i.jsx("span",{className:"badge",children:"시연용 가상 기록"})]}),
   i.jsxs("div",{className:"node-dash-controls",children:[
    i.jsxs("label",{children:["학습 현황 반",i.jsx("select",{value:group?.id||"",disabled:!group,
@@ -175,11 +175,7 @@ function NodeDashboard(){
  const studentName=id=>db.students.find(s=>s.id===id)?.name||"학생",className=id=>db.classes.find(c=>c.id===id)?.name||"반 미지정";
  const classes=data.classes,metric=(label,value,sub,kind)=>i.jsxs("article",{className:"node-dash-metric "+(kind||""),children:[i.jsx("span",{children:label}),i.jsxs("strong",{children:[value,i.jsx("small",{children:"명"})]}),i.jsx("p",{children:sub})]});
  return i.jsxs("div",{className:"node-dashboard",children:[
- i.jsx("button",{type:"button",className:"node-progress-jump",onClick:()=>{
-  const heading=document.getElementById("node-progress-title");
-  heading?.focus({preventScroll:true});
-  heading?.scrollIntoView({block:"start"});
- },children:"학습 순위 보기 ↓"}),
+ i.jsx(NodeClassProgress,{db}),
  i.jsx("section",{className:"node-dash-record","aria-label":"오늘 기록 작성",children:i.jsx(_v,{embedded:true})}),
  i.jsxs("section",{className:"node-dash-panel","aria-label":"누적 미완료 숙제",children:[
  i.jsxs("div",{className:"node-dash-section-head",children:[
@@ -200,7 +196,6 @@ function NodeDashboard(){
  data.present+data.absent===0&&i.jsxs("div",{className:"node-dash-notice",children:[i.jsxs("div",{children:[i.jsx("strong",{children:"선택한 조건에 출결 기록이 없습니다."}),i.jsx("p",{children:"날짜와 반을 확인해 주세요. 출결을 등록하면 현황에 반영됩니다."})]}),data.latestAttendanceDate&&data.latestAttendanceDate!==date&&i.jsx("button",{onClick:()=>{setDate(data.latestAttendanceDate);setClassId("")},children:"최근 기록 보기 · "+data.latestAttendanceDate})]}),
  i.jsxs("section",{className:"node-dash-panel","aria-labelledby":"node-class-overview",children:[i.jsxs("div",{className:"node-dash-section-head",children:[i.jsxs("div",{children:[i.jsx("h2",{id:"node-class-overview",children:"반별 출결 현황"}),i.jsx("p",{role:"status",children:shown.length+"개 반 · "+date})]}),i.jsx("input",{type:"search","aria-label":"대시보드 반 또는 담당자 검색",placeholder:"반·담당자 검색",value:query,onChange:event=>setQuery(event.target.value)})]}),
  i.jsx(Xe,{heads:["반 / 담당자","총원","출석 (지각 포함)","결석","미기록","오늘 숙제 확인","출석률"],empty:query?"검색에 맞는 반이 없습니다. 검색어를 지워보세요.":"등록된 반이 없습니다.",rows:shown.map(row=>[i.jsxs("div",{children:[i.jsx(Oe,{to:"classes/"+row.id,children:row.name}),i.jsx("small",{children:row.staff||[...new Set(data.students.filter(s=>s.classId===row.id).map(s=>s.teacher).filter(Boolean))].join(" · ")||"담당자 미지정"})]}),row.total+"명",i.jsxs("span",{className:"node-dash-present",children:[row.present+"명",row.late>0&&i.jsx("small",{children:"지각 "+row.late+"명"})]}),row.absent+"명",row.unrecorded+"명",row.homework+"/"+row.present+"명",i.jsxs("div",{className:"node-dash-progress",children:[i.jsx("progress",{max:row.total||1,value:row.present,"aria-label":row.name+" 출석률"}),i.jsx("span",{children:row.total?Math.round(row.present/row.total*100)+"%":"—"})]})])}),i.jsx("p",{className:"node-dash-panel-note",children:"오늘 숙제 확인은 선택일 출석 학생 중 숙제 상태를 확인한 인원입니다. 미완료로 체크해도 확인에 포함됩니다. 출석률은 출석 인원(지각 포함) ÷ 총원입니다."})]}),
- i.jsx(NodeClassProgress,{db}),
  i.jsxs("div",{className:"node-dash-bottom",children:[
  i.jsxs("section",{className:"node-dash-panel",children:[i.jsxs("div",{className:"node-dash-section-head",children:[i.jsxs("div",{children:[i.jsx("h2",{children:"예정된 보강"}),i.jsx("p",{children:"선택한 날짜 · "+data.supplements.length+"건"})]}),i.jsx(Oe,{to:"supplements",children:"전체 보강 →"})]}),data.supplements.length?i.jsx("ul",{className:"node-dash-task-list",children:data.supplements.slice(0,5).map(row=>i.jsxs("li",{children:[i.jsx("span",{className:"node-dash-time",children:row.time||"미정"}),i.jsxs("div",{children:[i.jsx(Oe,{to:"students/"+row.studentId,children:studentName(row.studentId)}),i.jsx("small",{children:className(data.students.find(s=>s.id===row.studentId)?.classId)}),i.jsx("p",{children:row.content||row.reason||"보강 내용 확인"})]}),i.jsx("span",{className:"badge",children:"예정"})]},row.id))}):i.jsx("p",{className:"node-dash-empty",children:"선택한 날짜에 예정된 보강이 없습니다."}),data.supplements.length>5&&i.jsx("p",{className:"node-dash-panel-note",children:"시간순으로 5건을 표시합니다. 나머지는 전체 보강에서 확인하세요."})]})]}),
  i.jsx("p",{className:"node-dash-footnote",children:"출결은 선택한 날짜 기준, 숙제·보강의 완료 상태는 현재 저장된 상태 기준입니다."})]})}

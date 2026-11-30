@@ -141,8 +141,7 @@
 
 /* Class progress and student-list personalization */
 .node-progress-panel,.node-personal-panel{margin-bottom:16px}
-.node-progress-panel h2{margin:0;scroll-margin-top:88px}
-.node-progress-jump{align-self:flex-start;margin-bottom:12px}
+.node-progress-panel h2{margin:0}
 .node-progress-panel .node-dash-controls label{min-width:0;max-width:100%}
 .node-test-podium{margin:18px 16px 22px}
 .node-test-podium h3,.node-progress-table-title{font-size:15px;margin:0 0 10px}
