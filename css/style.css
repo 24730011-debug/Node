@@ -154,3 +154,7 @@
 .node-favorite-button{font-size:1rem;line-height:1;padding:7px 9px}
 .node-favorite-button[aria-pressed="true"]{color:#805700;background:#fff6de;border-color:#e9c478}
 .node-detail-personal{display:flex;justify-content:flex-end;margin-bottom:10px}
+.node-student-row{cursor:pointer}
+.node-student-row:hover>td,.node-student-row:focus-within>td{background:#f5f5f7}
+.node-student-row .node-student-favorite>a:last-child{border:1px solid #d6d6db;border-radius:5px;padding:4px 7px;white-space:nowrap;text-decoration:none}
+.node-student-row .node-student-favorite>a:last-child:hover{text-decoration:underline}
