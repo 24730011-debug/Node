@@ -1,5 +1,5 @@
 /* NODE: JSON dataset -> existing UI schema. No external API or real student records. */
-window.NODE_DATA_CONFIG = Object.freeze({mode:'json',datasetVersion:'2026-11-30-podium-v2',isMockData:true,url:new URL('../data/NODE_dummy_students_300.json',document.currentScript.src).href,storageKey:'node.demo.v2'});
+window.NODE_DATA_CONFIG = Object.freeze({mode:'json',datasetVersion:'2026-11-30-demo-ranks-v3',isMockData:true,url:new URL('../data/NODE_dummy_students_300.json',document.currentScript.src).href,storageKey:'node.demo.v2'});
 // Add fixed demo dates so opening historical records gives repeatable results.
 const nodeOctoberDates = [
  '2026-10-02','2026-10-05','2026-10-07','2026-10-09','2026-10-12','2026-10-14',
@@ -65,6 +65,30 @@ function nodeAddHistoricalSamples(db, sourceStudents = db.students) {
 const nodeShowcaseTestId = 'node-demo-test-중학교-2-2026-11-27';
 const nodeShowcaseScores = new Map([['S052',20],['S054',19],['S055',18],['S053',5]]);
 const nodePreviousShowcaseScore = index => 8+(index*7)%12;
+const nodeAcademicTestDates = ['2026-10-19','2026-10-30','2026-11-10','2026-11-16'];
+
+function nodeClassMembers(students) {
+ const groups=new Map();
+ for(const student of students){
+  if(!groups.has(student.classId))groups.set(student.classId,[]);
+  groups.get(student.classId).push(student);
+ }
+ return groups;
+}
+
+// Choose a different set of podium finishers for each demo test.
+function nodeDemoTestScores(students,key){
+ const seeded=students.map(student=>({id:student.id,seed:nodeSampleHash('rank|'+student.id+'|'+key)}));
+ seeded.sort((a,b)=>b.seed-a.seed||a.id.localeCompare(b.id));
+ const podiumScores=[[20,19,18],[20,19,17],[20,18,17],[19,18,17],[20,18,16],[19,17,16]];
+ const podium=podiumScores[nodeSampleHash('podium|'+key)%podiumScores.length];
+ return new Map(seeded.map(({id},index)=>[id,podium[index]??8+nodeSampleHash('score|'+key+'|'+id)%(podium[2]-8)]));
+}
+
+function nodeDailyTestScores(students,classId,date){
+ const participants=students.filter(student=>nodeSampleHash(date+'|'+student.id)%100<95);
+ return nodeDemoTestScores(participants,'daily|'+classId+'|'+date);
+}
 
 // Map the demo curriculum into the same records used by the class and student views.
 function nodeAddAcademicSamples(db, sourceStudents = db.students) {
@@ -89,7 +113,9 @@ function nodeAddAcademicSamples(db, sourceStudents = db.students) {
  const subjectIds = new Map(db.options.filter(row => row.category==='subject'&&!row.deletedAt).map(row => [row.name,row.id]));
  const idPart = value => value.trim().replace(/[^\p{L}\p{N}]+/gu,'-');
  const assigned = new Set(db.studentBooks.map(row => row.studentId));
- const testDates = ['2026-10-19','2026-10-30','2026-11-10','2026-11-16'];
+ const demoMembers=nodeClassMembers(sourceStudents.filter(source=>source.courseEnrollments?.length)
+  .map(source=>students.get(source.id)).filter(Boolean));
+ const testScores=new Map();
  sourceStudents.forEach((source,index) => {
   const student = students.get(source.id);
   const group = student && classes.get(student.classId);
@@ -116,13 +142,14 @@ function nodeAddAcademicSamples(db, sourceStudents = db.students) {
    }
   }
   // Use a separate demo test so saved results from earlier assessments remain intact.
-  const dates = group.id === '중학교-2' ? [...testDates, '2026-11-27'] : testDates;
+  const dates = group.id === '중학교-2' ? [...nodeAcademicTestDates, '2026-11-27'] : nodeAcademicTestDates;
   dates.forEach((date,round) => {
    const isShowcase = date === '2026-11-27';
+   const key = group.id+'-'+date;
+   if(!isShowcase&&!testScores.has(key))testScores.set(key,nodeDemoTestScores(demoMembers.get(group.id),key));
    const score = isShowcase
     ? nodeShowcaseScores.get(student.id) ?? Math.min(17,nodePreviousShowcaseScore(index))
-    : 8+(index*7+Math.floor(index/9)+round*3)%13;
-   const key = group.id+'-'+date;
+    : testScores.get(key).get(student.id);
    const test = add('tests','node-demo-test-'+key,date,{name:isShowcase?'주간 테스트 (가상 기록)':group.name+' 수학 단원 테스트 (시연용)',
     type:'단원 테스트',round:String(round+1),totalQuestions:20,answers:{},memo:'시연용 합성 테스트',
     classId:group.id,date,staff:group.staff||'',rawName:''});
@@ -196,21 +223,41 @@ window.nodeRefreshDemoLabels = function(saved,fresh){
  for(const student of saved.students){const current=original.get(student.id);if(current&&student.nodeRaw)teacherMap.set(student.id,{old:student.nodeRaw.teacher,next:current.teacher})}
  for(const entry of next.entries){const pair=teacherMap.get(entry.studentId);if(pair&&entry.staff===pair.old)entry.staff=pair.next}
  nodeAddHistoricalSamples(next,fresh.students);
- // Update untouched demo scores from the earlier fixture without replacing edited results.
- if(saved.nodeMetadata?.datasetVersion==='2026-11-30-class-progress-v1'){
-  const studentIndexes=new Map(fresh.students.map((student,index)=>[student.id,index]));
-  const scores=new Map(fresh.entries.filter(row=>row.testId===nodeShowcaseTestId).map(row=>[row.id,row.scoreCorrect]));
-  for(const row of next.entries){
-   if(!scores.has(row.id)||row.testId!==nodeShowcaseTestId||!row.sample||row.deletedAt||row.updatedAt!==row.createdAt)continue;
-   const index=studentIndexes.get(row.studentId);
-   const oldScore=row.studentId==='S052'?20:row.studentId==='S053'?5:nodePreviousShowcaseScore(index);
-   if(row.scoreCorrect===oldScore)row.scoreCorrect=scores.get(row.id);
-  }
- }
+ nodeRefreshDemoTestScores(next,fresh,saved.nodeMetadata?.datasetVersion);
  nodeAddAcademicSamples(next,fresh.students);
  next.nodeMetadata={...next.nodeMetadata,datasetVersion:window.NODE_DATA_CONFIG.datasetVersion};
  return next;
 };
+
+function nodeRefreshDemoTestScores(db,fresh,oldVersion){
+ const original=new Map(fresh.entries.filter(row=>row.kind==='test').map(row=>[row.id,row]));
+ const studentIndexes=new Map(fresh.students.map((student,index)=>[student.id,index]));
+ const classes=nodeClassMembers(db.students.filter(student=>!student.deletedAt));
+ const dailyScores=new Map();
+ const tests=new Map(db.tests.map(test=>[test.id,test]));
+ for(const row of db.entries){
+  if(row.kind!=='test'||!row.sample||row.deletedAt||row.updatedAt!==row.createdAt)continue;
+  const limit=tests.get(row.testId)?.totalQuestions??20;
+  if(row.dailyDemo){
+   if(!row.id.startsWith('node-daily-result-')||row.demoSignature!==nodeSampleSignature(row))continue;
+   if(!dailyScores.has(row.runId))dailyScores.set(row.runId,nodeDailyTestScores(classes.get(row.classId)||[],row.classId,row.date));
+   const score=dailyScores.get(row.runId).get(row.studentId);
+   if(score===undefined)continue;
+   row.scoreCorrect=Math.min(limit,score);
+   row.demoSignature=nodeSampleSignature(row);
+   continue;
+  }
+  const sample=original.get(row.id);
+  const index=studentIndexes.get(row.studentId);
+  if(!sample||sample.testId!==row.testId||index===undefined)continue;
+  const showcase=row.testId===nodeShowcaseTestId;
+  if(showcase&&oldVersion!=='2026-11-30-class-progress-v1')continue;
+  const oldScore=showcase
+   ? row.studentId==='S052'?20:row.studentId==='S053'?5:nodePreviousShowcaseScore(index)
+   : 8+(index*7+Math.floor(index/9)+nodeAcademicTestDates.indexOf(row.date)*3)%13;
+  if(row.scoreCorrect===oldScore)row.scoreCorrect=Math.min(limit,sample.scoreCorrect);
+ }
+}
 
 function nodeSampleHash(value) {
  let hash=2166136261;
@@ -247,17 +294,21 @@ window.nodeAddDailySamples = function(db,dates) {
   content:'',memo:'시연용 샘플 데이터',book:'',unit:'',reason:'',staff:student.teacher||'',review:false,...fields});
  const classes=db.classes.filter(row=>!row.deletedAt);
  const selected=new Set(classes.map(row=>row.id));
+ const students=db.students.filter(row=>!row.deletedAt&&selected.has(row.classId));
+ const members=nodeClassMembers(students);
  const generated=new Set(db.nodeMetadata?.dailyDates||[]);
  for(const date of dates){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||generated.has(date))continue;
   const weekday=new Date(date+'T12:00:00Z').getUTCDay();
+  const scoresByClass=new Map();
   for(const group of classes){
+   scoresByClass.set(group.id,nodeDailyTestScores(members.get(group.id)||[],group.id,date));
    const key=group.id+'-'+date;
    if(!db.tests.some(row=>row.id==='node-daily-test-'+key))add('tests','node-daily-test-'+key,date,
     {name:group.name+' 복습 테스트 (시연용)',type:'단원 테스트',round:date.replaceAll('-',''),totalQuestions:20,answers:{},memo:'시연용 샘플 데이터',classId:group.id,date,staff:group.staff||'',rawName:''});
    if(!db.tests.find(row=>row.id==='node-daily-test-'+key)?.deletedAt)add('runs','node-daily-run-'+key,date,{testId:'node-daily-test-'+key,classId:group.id,date,memo:'시연용 샘플 데이터'});
   }
-  for(const student of db.students.filter(row=>!row.deletedAt&&selected.has(row.classId))){
+  for(const student of students){
    const seed=nodeSampleHash(date+'|'+student.id),rate=seed%100;
    const status=rate<5?'결석':rate<12?'지각':'출석';
    if(rate<98&&!attendanceKeys.has(student.id+'|'+date)){
@@ -277,7 +328,7 @@ window.nodeAddDailySamples = function(db,dates) {
    const key=student.classId+'-'+date;
    if(rate<95&&db.runs.some(row=>row.id==='node-daily-run-'+key&&!row.deletedAt)){
     add('entries','node-daily-result-'+date+'-'+student.id,date,entry('test',student,date,
-     {testId:'node-daily-test-'+key,runId:'node-daily-run-'+key,scoreCorrect:8+nodeSampleHash('score|'+date+'|'+student.id)%13}));
+     {testId:'node-daily-test-'+key,runId:'node-daily-run-'+key,scoreCorrect:scoresByClass.get(student.classId).get(student.id)}));
    }
    if(seed%40===0)add('entries','node-daily-supplement-'+date+'-'+student.id,date,
     entry('supplement',student,date,{time:'19:30',status:seed%3===0?'완료':'예정',content:'오답 풀이 보강',reason:'추가 복습'}));
