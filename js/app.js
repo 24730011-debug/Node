@@ -61,6 +61,28 @@ Error generating stack: `+l.message+`
  const unassigned=students.filter(s=>!classes.some(c=>c.id===s.classId)).length;
  return {students,classes,rows,...stats(students),homework,supplements,unassigned,latestAttendanceDate:[...dates].sort().at(-1)||"",events};
 }
+function NodeTestPodium({ranked}) {
+ if(!ranked.some(row=>row.rank))return i.jsx("p",{className:"node-dash-empty",children:"시상대에 표시할 점수 기록이 없습니다."});
+ return i.jsxs("section",{className:"node-test-podium","aria-labelledby":"node-podium-title",children:[
+  i.jsx("h3",{id:"node-podium-title",children:"테스트 시상대"}),
+  i.jsx("ol",{className:"node-podium-places",children:[1,2,3].map(rank=>{
+   const place=ranked.filter(row=>row.rank===rank);
+   return i.jsxs("li",{className:"node-podium-place node-podium-place-"+rank,children:[
+    i.jsx("span",{className:"node-podium-rank",children:(place.length>1?"공동 ":"")+rank+"위"}),
+    i.jsx("div",{className:"node-podium-students",children:place.length?place.map(({student,result})=>
+     i.jsxs("div",{children:[
+      i.jsx(Oe,{to:"students/"+student.id,children:student.name}),
+      i.jsx("strong",{children:nodeTestPoints(result)+"점"})
+     ]},student.id)):i.jsx("span",{children:"해당 순위 없음"})})
+   ]},rank);
+  })})
+ ]});
+}
+
+function nodeTestPoints(result) {
+ return new Intl.NumberFormat("ko",{maximumFractionDigits:2}).format(result.score*100);
+}
+
 function NodeClassProgress({db}) {
  const classes=D(db.classes);
  const [classId,setClass]=W("progress-class","중학교-2");
@@ -81,6 +103,7 @@ function NodeClassProgress({db}) {
  const options=[...assessments.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.test.name.localeCompare(b.test.name,"ko"));
  const assessment=assessments.get(assessmentKey)||options.find(isShowcase)||options[0];
  const results=new Map(), homework=new Map(), attendance=new Map();
+ const testedIds=new Set(assessment?.rows.map(row=>row.studentId));
  for(const row of assessment?.rows||[]){
   const total=Bs(row,[assessment.test]);
   if(!Number.isFinite(row.scoreCorrect)||!(total>0))continue;
@@ -107,18 +130,28 @@ function NodeClassProgress({db}) {
   const status=[row.status,row.memo].find(value=>["출석","지각","결석"].includes(value));
   recordAttendance(row,status||(row.time?"출석":""));
  }
- const ranked=students.map(student=>({student,result:results.get(student.id)})).sort((a,b)=>
+ const sorted=students.map(student=>({student,result:results.get(student.id)})).sort((a,b)=>
   (b.result?.score??-1)-(a.result?.score??-1)||a.student.name.localeCompare(b.student.name,"ko"));
- let rank=0, previousScore;
- const rows=assessment?ranked.map(({student,result},index)=>{
-  if(result&&result.score!==previousScore){rank=index+1;previousScore=result.score;}
+ let rank=0;
+ const ranked=sorted.map((item,index)=>{
+  if(!item.result)return item;
+  if(item.result.score!==sorted[index-1]?.result?.score)rank=index+1;
+  return {...item,rank};
+ });
+ const rankCounts=new Map();
+ for(const item of ranked){
+  if(item.rank)rankCounts.set(item.rank,(rankCounts.get(item.rank)||0)+1);
+ }
+ const rows=assessment?ranked.map(({student,result,rank})=>{
   const work=homework.get(student.id),event=attendance.get(student.id);
-  return [result?rank+"위":"—",i.jsx(Oe,{to:"students/"+student.id,children:student.name}),
-   result?result.row.scoreCorrect+"/"+result.total+" ("+Math.round(result.score*100)+"점)":"미기록",
+  const position=rank?(rankCounts.get(rank)>1?"공동 ":"")+rank+"위":"—";
+  const score=result?result.row.scoreCorrect+"/"+result.total+" ("+nodeTestPoints(result)+"점)":
+   testedIds.has(student.id)?"점수 미기록":"미응시";
+  return [position,i.jsx(Oe,{to:"students/"+student.id,children:student.name}),score,
    work?work.done+"/"+work.total+"건":"—",event?event.status+" · "+event.date:"미기록"];
  }):[];
  return i.jsxs("section",{className:"node-dash-panel node-progress-panel","aria-labelledby":"node-progress-title",children:[
-  i.jsxs("div",{className:"node-dash-section-head",children:[i.jsx("h2",{id:"node-progress-title",children:"반별 학습 현황"}),
+  i.jsxs("div",{className:"node-dash-section-head",children:[i.jsx("h2",{id:"node-progress-title",tabIndex:-1,children:"반별 학습 현황"}),
    assessment&&isShowcase(assessment)&&i.jsx("span",{className:"badge",children:"시연용 가상 기록"})]}),
   i.jsxs("div",{className:"node-dash-controls",children:[
    i.jsxs("label",{children:["학습 현황 반",i.jsx("select",{value:group?.id||"",disabled:!group,
@@ -126,7 +159,10 @@ function NodeClassProgress({db}) {
    i.jsxs("label",{children:["비교할 테스트",i.jsx("select",{value:assessment?.key||"",disabled:!options.length,
     onChange:event=>setAssessment(event.target.value),children:options.length?options.map(item=>i.jsx("option",{value:item.key,children:item.date+" · "+item.test.name},item.key)):i.jsx("option",{value:"",children:"등록된 테스트 없음"})})]})
   ]}),
-  i.jsx("p",{className:"node-dash-panel-note",children:"같은 테스트의 정답률로 순위를 매깁니다. 숙제 완료와 최근 출결은 테스트 날짜까지의 기록입니다."}),
+  i.jsx("p",{className:"node-dash-panel-note",children:"같은 반에서 선택한 테스트의 정답률로 순위를 매기며, 동점은 공동 순위입니다."}),
+  assessment&&i.jsx(NodeTestPodium,{ranked}),
+  i.jsx("h3",{className:"node-progress-table-title",children:"전체 순위"}),
+  i.jsx("p",{className:"node-dash-panel-note",children:"숙제 완료와 최근 출결은 테스트 날짜까지의 기록입니다."}),
   i.jsx("div",{className:"node-progress-table",tabIndex:0,role:"region","aria-label":"반별 학생 순위",children:
    i.jsx(Xe,{heads:["순위","이름","테스트 점수","숙제 완료","최근 출결"],rows,empty:"선택한 반에 표시할 테스트 기록이 없습니다."})})
  ]});
@@ -139,6 +175,11 @@ function NodeDashboard(){
  const studentName=id=>db.students.find(s=>s.id===id)?.name||"학생",className=id=>db.classes.find(c=>c.id===id)?.name||"반 미지정";
  const classes=data.classes,metric=(label,value,sub,kind)=>i.jsxs("article",{className:"node-dash-metric "+(kind||""),children:[i.jsx("span",{children:label}),i.jsxs("strong",{children:[value,i.jsx("small",{children:"명"})]}),i.jsx("p",{children:sub})]});
  return i.jsxs("div",{className:"node-dashboard",children:[
+ i.jsx("button",{type:"button",className:"node-progress-jump",onClick:()=>{
+  const heading=document.getElementById("node-progress-title");
+  heading?.focus({preventScroll:true});
+  heading?.scrollIntoView({block:"start"});
+ },children:"학습 순위 보기 ↓"}),
  i.jsx("section",{className:"node-dash-record","aria-label":"오늘 기록 작성",children:i.jsx(_v,{embedded:true})}),
  i.jsxs("section",{className:"node-dash-panel","aria-label":"누적 미완료 숙제",children:[
  i.jsxs("div",{className:"node-dash-section-head",children:[

@@ -141,7 +141,27 @@
 
 /* Class progress and student-list personalization */
 .node-progress-panel,.node-personal-panel{margin-bottom:16px}
-.node-progress-panel h2{margin:0}
+.node-progress-panel h2{margin:0;scroll-margin-top:88px}
+.node-progress-jump{align-self:flex-start;margin-bottom:12px}
+.node-progress-panel .node-dash-controls label{min-width:0;max-width:100%}
+.node-test-podium{margin:18px 16px 22px}
+.node-test-podium h3,.node-progress-table-title{font-size:15px;margin:0 0 10px}
+.node-progress-table-title{margin-left:16px}
+.node-podium-places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"second first third";align-items:end;gap:10px;margin:0;padding:0;list-style:none}
+.node-podium-place{display:flex;flex-direction:column;justify-content:flex-start;gap:7px;padding:12px;border:1px solid var(--podium-line);border-top:3px solid var(--podium-line);border-radius:8px 8px 4px 4px;background:var(--podium-background);text-align:center}
+.node-podium-place-1{grid-area:first;min-height:132px;--podium-line:#b58a2a;--podium-background:#fff8e7}
+.node-podium-place-2{grid-area:second;min-height:111px;--podium-line:#8c98a8;--podium-background:#f2f5f8}
+.node-podium-place-3{grid-area:third;min-height:97px;--podium-line:#aa7759;--podium-background:#faf2ec}
+.node-podium-rank{font-size:20px;font-weight:700;line-height:1.2}
+.node-podium-students{display:grid;gap:5px;max-height:155px;overflow:auto}
+.node-podium-students>div{display:flex;align-items:baseline;justify-content:center;gap:4px 9px;flex-wrap:wrap}
+.node-podium-students a{font-weight:600;overflow-wrap:anywhere}
+.node-podium-students strong,.node-podium-students>span{font-size:13px}
+.node-podium-students>span{color:#595967}
+@media(max-width:640px){
+ .node-podium-places{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"first first" "second third";align-items:stretch}
+ .node-podium-place{min-height:0;padding:12px 8px}
+}
 .node-progress-table{max-height:25rem;overflow:auto}
 .node-progress-table .table-wrap{overflow:visible}
 .node-progress-table th{background:var(--surface,#fff);position:sticky;top:0;z-index:1}

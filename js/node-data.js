@@ -1,5 +1,5 @@
 /* NODE: JSON dataset -> existing UI schema. No external API or real student records. */
-window.NODE_DATA_CONFIG = Object.freeze({mode:'json',datasetVersion:'2026-11-30-class-progress-v1',isMockData:true,url:new URL('../data/NODE_dummy_students_300.json',document.currentScript.src).href,storageKey:'node.demo.v2'});
+window.NODE_DATA_CONFIG = Object.freeze({mode:'json',datasetVersion:'2026-11-30-podium-v2',isMockData:true,url:new URL('../data/NODE_dummy_students_300.json',document.currentScript.src).href,storageKey:'node.demo.v2'});
 // Add fixed demo dates so opening historical records gives repeatable results.
 const nodeOctoberDates = [
  '2026-10-02','2026-10-05','2026-10-07','2026-10-09','2026-10-12','2026-10-14',
@@ -62,6 +62,10 @@ function nodeAddHistoricalSamples(db, sourceStudents = db.students) {
  });
 }
 
+const nodeShowcaseTestId = 'node-demo-test-중학교-2-2026-11-27';
+const nodeShowcaseScores = new Map([['S052',20],['S054',19],['S055',18],['S053',5]]);
+const nodePreviousShowcaseScore = index => 8+(index*7)%12;
+
 // Map the demo curriculum into the same records used by the class and student views.
 function nodeAddAcademicSamples(db, sourceStudents = db.students) {
  const indexes = Object.fromEntries(
@@ -116,7 +120,7 @@ function nodeAddAcademicSamples(db, sourceStudents = db.students) {
   dates.forEach((date,round) => {
    const isShowcase = date === '2026-11-27';
    const score = isShowcase
-    ? student.id === 'S052' ? 20 : student.id === 'S053' ? 5 : 8+(index*7)%12
+    ? nodeShowcaseScores.get(student.id) ?? Math.min(17,nodePreviousShowcaseScore(index))
     : 8+(index*7+Math.floor(index/9)+round*3)%13;
    const key = group.id+'-'+date;
    const test = add('tests','node-demo-test-'+key,date,{name:isShowcase?'주간 테스트 (가상 기록)':group.name+' 수학 단원 테스트 (시연용)',
@@ -192,6 +196,17 @@ window.nodeRefreshDemoLabels = function(saved,fresh){
  for(const student of saved.students){const current=original.get(student.id);if(current&&student.nodeRaw)teacherMap.set(student.id,{old:student.nodeRaw.teacher,next:current.teacher})}
  for(const entry of next.entries){const pair=teacherMap.get(entry.studentId);if(pair&&entry.staff===pair.old)entry.staff=pair.next}
  nodeAddHistoricalSamples(next,fresh.students);
+ // Update untouched demo scores from the earlier fixture without replacing edited results.
+ if(saved.nodeMetadata?.datasetVersion==='2026-11-30-class-progress-v1'){
+  const studentIndexes=new Map(fresh.students.map((student,index)=>[student.id,index]));
+  const scores=new Map(fresh.entries.filter(row=>row.testId===nodeShowcaseTestId).map(row=>[row.id,row.scoreCorrect]));
+  for(const row of next.entries){
+   if(!scores.has(row.id)||row.testId!==nodeShowcaseTestId||!row.sample||row.deletedAt||row.updatedAt!==row.createdAt)continue;
+   const index=studentIndexes.get(row.studentId);
+   const oldScore=row.studentId==='S052'?20:row.studentId==='S053'?5:nodePreviousShowcaseScore(index);
+   if(row.scoreCorrect===oldScore)row.scoreCorrect=scores.get(row.id);
+  }
+ }
  nodeAddAcademicSamples(next,fresh.students);
  next.nodeMetadata={...next.nodeMetadata,datasetVersion:window.NODE_DATA_CONFIG.datasetVersion};
  return next;
