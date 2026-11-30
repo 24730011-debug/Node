@@ -158,3 +158,13 @@
 .node-student-row:hover>td,.node-student-row:focus-within>td{background:#f5f5f7}
 .node-student-row .node-student-favorite>a:last-child{border:1px solid #d6d6db;border-radius:5px;padding:4px 7px;white-space:nowrap;text-decoration:none}
 .node-student-row .node-student-favorite>a:last-child:hover{text-decoration:underline}
+.node-sidebar-open{display:inline-flex;align-items:center;gap:5px;min-height:44px;flex-shrink:0;padding:6px 9px;order:-1}
+.node-sidebar-favorites{margin:0 0 6px 18px;padding-left:7px;border-left:1px solid #d6d6db}
+.node-sidebar-favorites p{margin:0;padding:5px 8px;color:#60606a;font-size:12px}
+.node-sidebar-favorites ul{list-style:none;margin:0;padding:0;max-height:152px;overflow-y:auto}
+.shell .sidebar nav .node-sidebar-favorites a{min-height:32px;padding:5px 8px;font-size:12px}
+.shell .sidebar nav .node-sidebar-favorites [aria-current=page] a{background:#e7e7eb;font-weight:600}
+@media(max-width:640px){
+ .shell .sidebar nav .node-sidebar-favorites a{min-height:38px;padding:5px 8px!important;font-size:12px!important}
+}
+@media print{.node-sidebar-open{display:none!important}}
