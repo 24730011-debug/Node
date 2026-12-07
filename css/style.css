@@ -187,3 +187,5 @@
  .shell .sidebar nav .node-sidebar-favorites a{min-height:38px;padding:5px 8px!important;font-size:12px!important}
 }
 @media print{.node-sidebar-open{display:none!important}}
+
+.node-drill{text-decoration:underline;cursor:pointer;display:block;margin:2px 0}.node-student-results{display:grid;gap:4px;max-height:180px;overflow:auto}.node-student-results button{text-align:left}.node-progress-panel>label{display:flex;gap:8px;align-items:center;padding:0 16px;flex-wrap:wrap}
