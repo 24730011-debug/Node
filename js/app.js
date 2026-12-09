@@ -72,7 +72,7 @@ function NodeTestPodium({ranked}) {
     i.jsx("div",{className:"node-podium-students",children:place.length?place.map(({student,result})=>
      i.jsxs("div",{children:[
       i.jsx(Oe,{to:"students/"+student.id,children:student.name}),
-      i.jsx("strong",{children:nodeTestPoints({...result,score:result.rankScore})+"점"})
+      i.jsx("strong",{children:result?nodeTestPoints({...result,score:result.rankScore})+"점":"점수 없음"})
      ]},student.id)):i.jsx("span",{children:"해당 순위 없음"})})
    ]},rank);
   })})
@@ -130,12 +130,14 @@ function NodeClassProgress({db}) {
   const status=[row.status,row.memo].find(value=>["출석","지각","결석"].includes(value));
   recordAttendance(row,status||(row.time?"출석":""));
  }
+ const isPinned = item => Boolean(assessment) && item.student.id === "S052";
  const sorted=students.map(student=>{const result=results.get(student.id),work=homework.get(student.id),event=attendance.get(student.id);return {student,result:result?{...result,rankScore:rankingMode==="test"?result.score:Math.round((result.score*.5+(work?.total?work.done/work.total:0)*.25+(["출석","지각"].includes(event?.status)?1:0)*.25)*10000)/10000}:undefined}}).sort((a,b)=>
-  (b.result?.rankScore??-1)-(a.result?.rankScore??-1)||a.student.name.localeCompare(b.student.name,"ko"));
+  Number(isPinned(b))-Number(isPinned(a)) || (b.result?.rankScore??-1)-(a.result?.rankScore??-1)||a.student.name.localeCompare(b.student.name,"ko"));
  let rank=0;
  const ranked=sorted.map((item,index)=>{
+  if(isPinned(item))return {...item,rank:1};
   if(!item.result)return item;
-  if(item.result.rankScore!==sorted[index-1]?.result?.rankScore)rank=index+1;
+  if((index>0 && isPinned(sorted[index-1])) || item.result.rankScore!==sorted[index-1]?.result?.rankScore)rank=index+1;
   return {...item,rank};
  });
  const rankCounts=new Map();
@@ -159,7 +161,7 @@ function NodeClassProgress({db}) {
    i.jsxs("label",{children:["비교할 테스트",i.jsx("select",{value:assessment?.key||"",disabled:!options.length,
     onChange:event=>setAssessment(event.target.value),children:options.length?options.map(item=>i.jsx("option",{value:item.key,children:item.date+" · "+item.test.name},item.key)):i.jsx("option",{value:"",children:"등록된 테스트 없음"})})]})
   ]}),
-  i.jsxs("label",{children:["순위 기준",i.jsx("select",{value:rankingMode,onChange:e=>setRankingMode(e.target.value),children:[i.jsx("option",{value:"combined",children:"종합 (테스트 50 · 숙제 25 · 출결 25)"}),i.jsx("option",{value:"test",children:"테스트만"})]})]}),i.jsx("p",{className:"node-dash-panel-note",children:"종합은 테스트 정답률 50%, 누적 숙제 완료율 25%, 최근 출석(지각 포함) 25%입니다. 미기록은 해당 요소 0점, 미응시는 순위 제외, 동점은 공동 순위입니다."}),
+  i.jsxs("label",{children:["순위 기준",i.jsx("select",{value:rankingMode,onChange:e=>setRankingMode(e.target.value),children:[i.jsx("option",{value:"combined",children:"종합 (테스트 50 · 숙제 25 · 출결 25)"}),i.jsx("option",{value:"test",children:"테스트만"})]})]}),i.jsx("p",{className:"node-dash-panel-note",children:"종합은 테스트 정답률 50%, 누적 숙제 완료율 25%, 최근 출석(지각 포함) 25%입니다. 미기록은 해당 요소 0점, 김희정은 시연용 고정 1위입니다. 그 외 학생은 미응시 시 순위에서 제외하며 동점은 공동 순위입니다."}),
   assessment&&i.jsx(NodeTestPodium,{ranked}),
   i.jsx("h3",{className:"node-progress-table-title",children:"전체 순위"}),
   i.jsx("p",{className:"node-dash-panel-note",children:"숙제 완료와 최근 출결은 테스트 날짜까지의 기록입니다."}),
