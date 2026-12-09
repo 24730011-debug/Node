@@ -1,5 +1,5 @@
 /* NODE: JSON dataset -> existing UI schema. No external API or real student records. */
-window.NODE_DATA_CONFIG = Object.freeze({mode:'json',datasetVersion:'2026-11-30-demo-ranks-v3',isMockData:true,url:new URL('../data/NODE_dummy_students_300.json',document.currentScript.src).href,storageKey:'node.demo.v2'});
+window.NODE_DATA_CONFIG = Object.freeze({mode:'json',datasetVersion:'2026-12-09-perfect-demo',isMockData:true,url:new URL('../data/NODE_dummy_students_300.json',document.currentScript.src).href,storageKey:'node.demo.v2'});
 // Add fixed demo dates so opening historical records gives repeatable results.
 const nodeOctoberDates = [
  '2026-10-02','2026-10-05','2026-10-07','2026-10-09','2026-10-12','2026-10-14',
@@ -202,6 +202,7 @@ window.nodeConvertStudents = function(rows) {
  db.nodeMetadata={source:'직접 제작한 더미 데이터 (AI 제작 도움)',isMockData:true,mode:'json',academicYear:2026,studentCount:rows.length,datasetVersion:window.NODE_DATA_CONFIG.datasetVersion};
  nodeAddHistoricalSamples(db);
  nodeAddAcademicSamples(db);
+ nodeApplyPerfectDemoRecord(db);
  return db;
 };
 
@@ -225,6 +226,7 @@ window.nodeRefreshDemoLabels = function(saved,fresh){
  nodeAddHistoricalSamples(next,fresh.students);
  nodeRefreshDemoTestScores(next,fresh,saved.nodeMetadata?.datasetVersion);
  nodeAddAcademicSamples(next,fresh.students);
+ nodeApplyPerfectDemoRecord(next);
  next.nodeMetadata={...next.nodeMetadata,datasetVersion:window.NODE_DATA_CONFIG.datasetVersion};
  return next;
 };
@@ -309,7 +311,7 @@ window.nodeAddDailySamples = function(db,dates) {
    if(!db.tests.find(row=>row.id==='node-daily-test-'+key)?.deletedAt)add('runs','node-daily-run-'+key,date,{testId:'node-daily-test-'+key,classId:group.id,date,memo:'시연용 샘플 데이터'});
   }
   for(const student of students){
-   const seed=nodeSampleHash(date+'|'+student.id),rate=seed%100;
+   const seed=nodeSampleHash(date+'|'+student.id),rate=student.id==='S052'?50:seed%100;
    const status=rate<5?'결석':rate<12?'지각':'출석';
    if(rate<98&&!attendanceKeys.has(student.id+'|'+date)){
     if(status==='결석')add('entries','node-daily-absent-'+date+'-'+student.id,date,entry('memo',student,date,{content:'출결: 결석'}));
@@ -328,16 +330,37 @@ window.nodeAddDailySamples = function(db,dates) {
    const key=student.classId+'-'+date;
    if(rate<95&&db.runs.some(row=>row.id==='node-daily-run-'+key&&!row.deletedAt)){
     add('entries','node-daily-result-'+date+'-'+student.id,date,entry('test',student,date,
-     {testId:'node-daily-test-'+key,runId:'node-daily-run-'+key,scoreCorrect:scoresByClass.get(student.classId).get(student.id)}));
+     {testId:'node-daily-test-'+key,runId:'node-daily-run-'+key,scoreCorrect:student.id==='S052'?20:scoresByClass.get(student.classId).get(student.id)}));
    }
    if(seed%40===0)add('entries','node-daily-supplement-'+date+'-'+student.id,date,
     entry('supplement',student,date,{time:'19:30',status:seed%3===0?'완료':'예정',content:'오답 풀이 보강',reason:'추가 복습'}));
   }
   generated.add(date);
  }
+ nodeApplyPerfectDemoRecord(db);
  db.nodeMetadata={...db.nodeMetadata,dailyDates:[...generated]};
  return db;
 };
+// Keep the featured student's demo inputs consistent across reports and rankings.
+function nodeApplyPerfectDemoRecord(db) {
+ const totals=new Map(db.tests.map(test=>[test.id,test.totalQuestions]));
+ for(const row of db.entries){
+  if(row.studentId!=='S052'||row.deletedAt||!row.sample)continue;
+  const pristine=row.dailyDemo && row.demoSignature===nodeSampleSignature(row);
+  if(row.kind==='test')row.scoreCorrect=row.scoreTotal||totals.get(row.testId);
+  else if(row.kind==='homework'){row.status='완료';row.completedDate=row.date;}
+  else if(row.kind==='memo'&&/^출결\s*[:：]\s*(결석|지각)\s*$/.test(row.content))row.content='출결: 출석';
+  else continue;
+  if(pristine)row.demoSignature=nodeSampleSignature(row);
+ }
+ for(const row of db.attendance){
+  if(row.studentId!=='S052'||row.deletedAt||!row.sample)continue;
+  const pristine=row.dailyDemo && row.demoSignature===nodeSampleSignature(row);
+  row.memo='출석';
+  if(row.status)row.status='출석';
+  if(pristine)row.demoSignature=nodeSampleSignature(row);
+ }
+}
 // Recreate untouched samples when loading, storing only actual changes to them.
 window.nodeDemoStorage = function(db) {
  const copy={...db};
